@@ -112,7 +112,8 @@ services:
       RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-900000}
       RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-100}
       # CORS
-      CORS_ORIGIN: ${CORS_ORIGIN:-https://feastfrenzy.example.com}
+      FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL to the HTTPS origin you control}
+      CORS_ORIGIN: ${CORS_ORIGIN:-${FRONTEND_URL}}
       # Logging
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Features
@@ -150,7 +151,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        - API_URL=${API_URL:-/api}
+        - API_URL=${API_URL:-/api/v1}
     container_name: feastfrenzy-frontend-prod
     restart: always
     depends_on:

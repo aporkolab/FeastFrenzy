@@ -1,7 +1,7 @@
 export const environment = {
   production: true,
-  // Production API URL - feastfrenzy.dev
-  apiUrl: 'https://feastfrenzy.dev/api/v1',
+  // Served by the same origin through the deployment reverse proxy.
+  apiUrl: '/api/v1',
   appName: 'FeastFrenzy',
   appVersion: '1.0.0',
 

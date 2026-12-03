@@ -1,5 +1,5 @@
 # FeastFrenzy Production Docker Compose
-# Domain: feastfrenzy.dev
+# Self-hosted deployment: set FRONTEND_URL to your own HTTPS origin.
 #
 # Uses host MySQL and Redis (already running on server)
 # Containerizes both frontend (nginx) and backend (Node.js)
@@ -15,7 +15,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        - API_URL=https://feastfrenzy.dev/api/v1
+        - API_URL=${API_URL:-/api/v1}
     container_name: feastfrenzy-frontend
     restart: unless-stopped
     ports:
@@ -58,7 +58,7 @@ services:
       - JWT_EXPIRES_IN=15m
       - JWT_REFRESH_EXPIRES_IN=7d
       # CORS
-      - FRONTEND_URL=https://feastfrenzy.dev
+      - FRONTEND_URL=${FRONTEND_URL:?Set FRONTEND_URL to the HTTPS origin you control}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
       interval: 30s

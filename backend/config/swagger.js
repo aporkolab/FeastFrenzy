@@ -16,17 +16,13 @@ const options = {
       description: 'Employee cafeteria management system API',
       contact: {
         name: 'Ádám Dr. Porkoláb',
-        email: 'adam@feastfrenzy.com',
+        url: 'https://github.com/aporkolab/FeastFrenzy',
       },
     },
     servers: [
       {
-        url: 'http://localhost:3000/api/v1',
-        description: 'Development',
-      },
-      {
-        url: 'https://api.feastfrenzy.com/v1',
-        description: 'Production',
+        url: '/api/v1',
+        description: 'API on the current host',
       },
     ],
     components: {
@@ -627,6 +623,13 @@ const options = {
 
 // Generate OpenAPI specification
 const specs = openapiJSDoc(options);
+
+// Health routes are mounted at the root rather than under /api/v1.
+for (const [route, definition] of Object.entries(specs.paths || {})) {
+  if (route === '/health' || route.startsWith('/health/')) {
+    definition.servers = [{ url: '/' }];
+  }
+}
 
 // Swagger UI options
 const swaggerOptions = {

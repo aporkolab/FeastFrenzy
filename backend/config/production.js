@@ -50,10 +50,11 @@ module.exports = {
     },
     cors: {
       origin: [
-        'https://feastfrenzy.com',
-        'https://app.feastfrenzy.com',
-        'https://admin.feastfrenzy.com',
-      ],
+        process.env.CORS_ORIGINS,
+        process.env.CORS_ORIGIN,
+        process.env.ALLOWED_ORIGINS,
+        process.env.FRONTEND_URL,
+      ].filter(Boolean).flatMap(value => value.split(',')).map(value => value.trim()).filter(Boolean),
       credentials: true,
       optionsSuccessStatus: 200,
     },
@@ -96,7 +97,7 @@ module.exports = {
 
   // Production frontend configuration
   frontend: {
-    url: 'https://feastfrenzy.com',
+    url: process.env.FRONTEND_URL,
     staticPath: '/var/www/feastfrenzy',
   },
 
