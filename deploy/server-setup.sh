@@ -1,15 +1,21 @@
 #!/bin/bash
 #
 # FeastFrenzy Server Setup Script
-# Target: feastfrenzy.dev
+# Target: explicit DOMAIN supplied by the operator
 # Server: Ubuntu 24.04 + Nginx + MySQL + Redis + PM2
 #
 
 set -e
 
+: "${DOMAIN:?Set DOMAIN to a hostname you control before running setup}"
+if [[ ! "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
+    echo "DOMAIN must be a hostname without a scheme, port or path" >&2
+    exit 1
+fi
+
 echo "=========================================="
 echo "  FeastFrenzy Production Setup"
-echo "  Domain: feastfrenzy.dev"
+echo "  Domain: $DOMAIN"
 echo "=========================================="
 
 # Colors
@@ -22,7 +28,6 @@ NC='\033[0m'
 APP_NAME="feastfrenzy"
 APP_DIR="/var/www/feastfrenzy"
 REPO_URL="https://github.com/APorkolab/FeastFrenzy.git"  # <-- CSERÉLD KI A SAJÁT REPÓDRA
-DOMAIN="feastfrenzy.dev"
 NODE_PORT=3000
 DB_NAME="feastfrenzy_prod"
 DB_USER="feastfrenzy"
@@ -64,7 +69,7 @@ echo -e "${YELLOW}[4/8] Creating backend .env file...${NC}"
 JWT_SECRET=$(openssl rand -base64 48 | tr -dc 'a-zA-Z0-9' | head -c 64)
 
 cat > $APP_DIR/backend/.env <<EOF
-# Production Environment - feastfrenzy.dev
+# Production Environment - $DOMAIN
 NODE_ENV=production
 PORT=$NODE_PORT
 
@@ -105,8 +110,7 @@ npm run seed:prod || true
 echo -e "${YELLOW}[7/8] Building frontend...${NC}"
 cd $APP_DIR/frontend
 
-# Update production API URL
-sed -i "s|apiUrl:.*|apiUrl: 'https://$DOMAIN/api/v1',|g" src/environments/environment.prod.ts
+# The production frontend uses the same-origin /api/v1 endpoint.
 
 npm ci --legacy-peer-deps
 npm run build:prod
@@ -123,6 +127,7 @@ echo "  Setup Complete!"
 echo "==========================================${NC}"
 echo ""
 echo "Next steps:"
+echo "First replace feastfrenzy.example.com in the nginx template with $DOMAIN and review its upstream ports."
 echo "1. Copy nginx config: sudo cp $APP_DIR/deploy/nginx-feastfrenzy.conf /etc/nginx/sites-available/feastfrenzy"
 echo "2. Enable site: sudo ln -sf /etc/nginx/sites-available/feastfrenzy /etc/nginx/sites-enabled/"
 echo "3. Test nginx: sudo nginx -t"

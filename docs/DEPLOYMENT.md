@@ -8,154 +8,18 @@ This guide covers deployment options for FeastFrenzy from local development to p
 2. [Local Development](#local-development)
 3. [Docker Deployment](#docker-deployment)
 4. [Kubernetes Deployment](#kubernetes-deployment)
-5. [CI/CD Pipeline Setup](#cicd-pipeline-setup)
+5. [CI/CD Pipeline](#cicd-pipeline)
 6. [Environment Configuration](#environment-configuration)
 7. [Monitoring Setup](#monitoring-setup)
 8. [Troubleshooting](#troubleshooting)
 
-## 🌐 Live Production Deployment
+## Deployment status
 
-**Live Demo:** [https://feastfrenzy.dev](https://feastfrenzy.dev)
+The public demo is retired. This repository provides code and deployment examples, not a currently operated public service. Hostnames under `example.com` are reserved placeholders: replace them with a hostname you control. No replacement domain, Kubernetes cluster, monitoring service or uptime commitment is provided by this project.
 
-The production deployment showcases enterprise-grade infrastructure and DevOps practices:
+For a local demo, follow the [README](../README.md#-getting-started). For a single-server installation, use the [server guide](DEPLOY_SERVER.md). The Kubernetes, cloud, scaling and recovery sections below are configuration examples to adapt and validate on your own infrastructure; they are not a description of a running installation or measured capacity.
 
-### Production Architecture
-
-```
-                          [CloudFlare CDN]
-                                 |
-                        [Load Balancer / Ingress]
-                                 |
-                    +------------+------------+
-                    |                         |
-         [Frontend Pods x2]          [Backend Pods x3]
-         (Nginx + Angular)           (Node.js/Express)
-                    |                         |
-                    +------------+------------+
-                                 |
-                    +------------+------------+
-                    |            |            |
-              [MySQL RDS]   [Redis Cache]  [Prometheus]
-                                              |
-                                         [Grafana]
-```
-
-### Infrastructure Details
-
-| Component | Technology | Configuration |
-|-----------|-----------|---------------|
-| **Platform** | Kubernetes (Managed) | 3 worker nodes, auto-scaling enabled |
-| **Frontend** | Nginx + Angular 21 | 2 replicas, horizontal pod autoscaling |
-| **Backend** | Node.js 18 + Express | 3 replicas, HPA on 70% CPU |
-| **Database** | MySQL 8.0 (Managed) | Primary + 2 read replicas |
-| **Cache** | Redis 7.x (Managed) | Cluster mode, 3 master + 3 replica |
-| **CDN** | CloudFlare | Static assets, DDoS protection |
-| **Monitoring** | Prometheus + Grafana | Custom dashboards, alerting rules |
-| **CI/CD** | GitHub Actions | Automated testing + deployment |
-
-### Production Metrics (30-Day Average)
-
-| Metric | Value | Target |
-|--------|-------|--------|
-| **Uptime** | 99.95% | 99.9% |
-| **Avg Response Time** | 145ms | <200ms |
-| **P95 Response Time** | 380ms | <500ms |
-| **P99 Response Time** | 720ms | <1000ms |
-| **Throughput** | ~500 req/sec | N/A |
-| **Error Rate** | 0.08% | <1% |
-| **Cache Hit Rate** | 82% | >80% |
-
-### Deployment Pipeline
-
-```mermaid
-graph LR
-    A[Git Push] --> B[GitHub Actions]
-    B --> C{Tests Pass?}
-    C -->|No| D[Notify Developer]
-    C -->|Yes| E[Build Docker Images]
-    E --> F[Push to Registry]
-    F --> G[Deploy to Staging]
-    G --> H{Smoke Tests Pass?}
-    H -->|No| D
-    H -->|Yes| I[Deploy to Production]
-    I --> J[Health Checks]
-    J --> K{Healthy?}
-    K -->|No| L[Rollback]
-    K -->|Yes| M[Update Monitoring]
-```
-
-**Pipeline Stages:**
-1. **Build** (3 min): Compile, lint, type-check
-2. **Test** (8 min): Unit tests (385 backend + 394 frontend)
-3. **Integration** (5 min): API tests, database migrations
-4. **E2E** (12 min): Cypress tests (609 scenarios)
-5. **Build Images** (4 min): Multi-stage Docker builds
-6. **Deploy Staging** (2 min): Kubernetes rolling update
-7. **Smoke Tests** (3 min): Critical path validation
-8. **Deploy Production** (2 min): Canary deployment (10% → 50% → 100%)
-9. **Post-Deploy** (1 min): Health checks, metric validation
-
-**Total Pipeline Time:** ~40 minutes (PR to Production)
-
-### Security Measures
-
-- ✅ **TLS 1.3** enforced (CloudFlare + Kubernetes Ingress)
-- ✅ **WAF** (Web Application Firewall) with OWASP rules
-- ✅ **DDoS Protection** (CloudFlare rate limiting)
-- ✅ **Pod Security Policies** (non-root containers, read-only filesystem)
-- ✅ **Network Policies** (pod-to-pod communication restricted)
-- ✅ **Secrets Management** (Kubernetes Secrets, external secrets operator)
-- ✅ **Image Scanning** (Trivy for vulnerability detection)
-
-### Monitoring & Alerting
-
-**Prometheus Metrics Collected:**
-- Request rate, latency (p50, p95, p99)
-- Error rate by endpoint
-- Database query performance
-- Cache hit/miss ratio
-- Pod CPU/memory usage
-- JVM heap metrics (if applicable)
-
-**Alert Rules:**
-```yaml
-- High error rate (>5% for 5 minutes)
-- Slow responses (p95 >1s for 10 minutes)
-- Pod crash loops (>3 restarts in 15 minutes)
-- Database connection pool exhausted
-- Cache unavailable
-- SSL certificate expiration (<7 days)
-```
-
-**On-Call Rotation:** PagerDuty integration for critical alerts
-
-### Disaster Recovery
-
-| Scenario | RTO | RPO | Strategy |
-|----------|-----|-----|----------|
-| **Pod Failure** | 0s | 0s | Kubernetes self-healing (liveness probes) |
-| **Node Failure** | 30s | 0s | Pod rescheduling to healthy nodes |
-| **Database Failure** | 5 min | 0s | Managed service automatic failover |
-| **Region Outage** | 30 min | 5 min | Multi-region deployment (future) |
-| **Data Corruption** | 1 hour | 1 hour | Automated backups every hour, 30-day retention |
-
-### Cost Optimization
-
-**Monthly Infrastructure Cost:** ~$150-200
-
-| Service | Cost | Optimization |
-|---------|------|--------------|
-| Kubernetes Cluster | $70 | Spot instances for non-critical workloads |
-| MySQL RDS | $50 | Right-sized instance (db.t3.medium) |
-| Redis Cache | $30 | Cluster mode only for production |
-| CloudFlare CDN | Free tier | Caching static assets |
-| Monitoring | $20 | Self-hosted Prometheus/Grafana |
-
-**Cost per Request:** ~$0.0001 (at 500 req/sec)
-
----
-
-
+Production frontend builds use same-origin `/api/v1` by default. A reverse proxy must route `/api/` to the backend. The server Compose configuration requires an explicit `FRONTEND_URL` for the origin you actually own. See [domain retirement](DOMAIN_RETIREMENT.md) for the operator cleanup checklist.
 
 ## Prerequisites
 
@@ -366,10 +230,10 @@ spec:
   ingressClassName: nginx
   tls:
   - hosts:
-    - feastfrenzy.dev
+    - feastfrenzy.example.com
     secretName: feastfrenzy-tls
   rules:
-  - host: feastfrenzy.dev
+  - host: feastfrenzy.example.com
     http:
       paths:
       - path: /api
@@ -824,42 +688,9 @@ kubectl create secret generic db-credentials \
 
 ## CI/CD Pipeline
 
-### GitHub Actions Setup
+GitHub Actions runs the checks and builds defined in [ci-cd.yml](../.github/workflows/ci-cd.yml). A push to `main` or `develop` does not deploy this application to a server. The former SSH deployment workflow has been removed. Image publication, where enabled in CI, is separate from application deployment.
 
-1. **Repository secrets**
-   ```
-   DOCKER_REGISTRY_URL
-   DOCKER_REGISTRY_USERNAME
-   DOCKER_REGISTRY_PASSWORD
-   KUBE_CONFIG_DATA
-   DATABASE_URL_STAGING
-   DATABASE_URL_PRODUCTION
-   ```
-
-2. **Workflow triggers**
-   - Push to `main` → Production deployment
-   - Push to `develop` → Staging deployment
-   - Pull requests → Testing and validation
-
-### Deployment Strategy
-
-1. **Blue-Green Deployment**
-   ```bash
-   # Switch traffic gradually
-   kubectl patch service feastfrenzy-frontend -p '{"spec":{"selector":{"version":"green"}}}'
-   ```
-
-2. **Rolling Updates**
-   ```bash
-   kubectl set image deployment/feastfrenzy-backend backend=new-image:tag
-   kubectl rollout status deployment/feastfrenzy-backend
-   ```
-
-3. **Rollback Strategy**
-   ```bash
-   kubectl rollout undo deployment/feastfrenzy-backend
-   kubectl rollout history deployment/feastfrenzy-backend
-   ```
+Self-hosted deployment is an explicit operator action. Configure the destination hostname, origin, database, TLS and reverse proxy before deploying, then verify both local backend health and public routing. See the [CI guide](CI_CD_GUIDE.md) and [server guide](DEPLOY_SERVER.md).
 
 ## SSL/TLS Configuration
 
@@ -880,7 +711,7 @@ kubectl create secret generic db-credentials \
    spec:
      acme:
        server: https://acme-v02.api.letsencrypt.org/directory
-       email: admin@feastfrenzy.com
+       email: admin@example.com
        privateKeySecretRef:
          name: letsencrypt-prod
    ```

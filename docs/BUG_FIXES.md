@@ -1,5 +1,7 @@
 # FeastFrenzy Bug Fixes - 2025-01-XX
 
+Historical repair notes. The public demo is retired; `example.com` URLs below are placeholders for a self-hosted installation.
+
 ## 🔴 KRITIKUS HIBÁK
 
 ### 1. Backend - Purchases Schema Mismatch
@@ -113,9 +115,9 @@ npx sequelize-cli db:migrate:status
 pm2 restart feastfrenzy-backend
 
 # 5. Tesztelj!
-curl -X GET https://feastfrenzy.dev/api/v1/health
-curl -X GET https://feastfrenzy.dev/api/v1/purchases
-curl -X GET https://feastfrenzy.dev/api/v1/products
+curl -X GET https://feastfrenzy.example.com/api/v1/health
+curl -X GET https://feastfrenzy.example.com/api/v1/purchases
+curl -X GET https://feastfrenzy.example.com/api/v1/products
 ```
 
 ---

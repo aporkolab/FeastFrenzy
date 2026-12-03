@@ -1,374 +1,94 @@
-# FeastFrenzy Server Deployment Guide
+# Self-hosting FeastFrenzy on a server
 
-## Target Environment
-- **Domain**: feastfrenzy.dev
-- **Server**: Ubuntu 24.04 LTS
-- **Stack**: Docker + Nginx + MySQL (host) + Redis (host)
+The former public demo is retired. This guide describes a manual deployment on your own Linux server; it does not provision a replacement demo. Every `example.com` hostname below is a reserved placeholder that must be replaced with a hostname you control.
 
----
+## Routing and prerequisites
 
-## Quick Reference
+The [server Compose file](../docker-compose.server.yml) uses:
 
-```bash
-# Deploy/Update
-cd /var/www/feastfrenzy && ./deploy/deploy-docker.sh
+| Component | Address on the server |
+|-----------|-----------------------|
+| Frontend container | `127.0.0.1:4280` |
+| Backend container | Port `3001` using host networking |
+| MySQL | `127.0.0.1:3306` (managed separately from this Compose file) |
+| Redis | `127.0.0.1:6379` (managed separately from this Compose file) |
 
-# View logs
-docker compose -f docker-compose.server.yml logs -f
+An outer Nginx server terminates HTTPS and proxies the frontend and backend. Production frontend builds use `/api/v1` on the same origin. Keep `/api/`, `/health` and `/api-docs` routed to the backend; route the remaining paths to the frontend.
 
-# Restart container
-docker compose -f docker-compose.server.yml restart
+You need Docker with Compose, Nginx, a configured MySQL database and user, Redis, and a valid TLS certificate for the hostname. GitHub Actions does not perform this deployment for you.
 
-# Check status
-docker compose -f docker-compose.server.yml ps
-curl https://feastfrenzy.dev/health
-```
+## Configure a destination
 
----
-
-## Architecture
-
-```
-                    Internet
-                        │
-                        ▼
-              ┌─────────────────┐
-              │  feastfrenzy.dev │
-              │   (DNS → Server) │
-              └────────┬────────┘
-                       │
-                       ▼
-              ┌─────────────────┐
-              │     NGINX       │
-              │   :80 / :443    │
-              │  (host)         │
-              └────────┬────────┘
-                       │
-         ┌─────────────┼─────────────┐
-         │             │             │
-         ▼             ▼             ▼
-    /api/*        /api-docs      /* (other)
-         │             │             │
-         ▼             ▼             ▼
-    ┌─────────┐   ┌─────────┐   ┌─────────┐
-    │ Docker  │   │ Docker  │   │ Angular │
-    │ :3001   │   │ :3001   │   │ Static  │
-    │ Node.js │   │ Node.js │   │ (host)  │
-    └────┬────┘   └─────────┘   └─────────┘
-         │
-    ┌────┴────┐
-    │         │
-    ▼         ▼
-┌───────┐ ┌───────┐
-│ MySQL │ │ Redis │
-│ :3306 │ │ :6379 │
-│ (host)│ │ (host)│
-└───────┘ └───────┘
-```
-
-**Key points:**
-- Node.js backend runs in Docker container (port 3001)
-- MySQL and Redis run on host (already installed)
-- Frontend is built static files served by Nginx
-- Nginx handles SSL termination and reverse proxy
-
----
-
-## Initial Setup (One-Time)
-
-### 1. DNS Configuration
-
-Add these records at your domain registrar:
-
-```
-Type  Name    Value               TTL
-A     @       YOUR_SERVER_IP      3600
-A     www     YOUR_SERVER_IP      3600
-```
-
-### 2. Clone Repository
+Clone the repository to the location you intend to use:
 
 ```bash
-sudo mkdir -p /var/www/feastfrenzy
-sudo chown $USER:$USER /var/www/feastfrenzy
-git clone https://github.com/APorkolab/FeastFrenzy.git /var/www/feastfrenzy
-cd /var/www/feastfrenzy
-```
-
-### 3. Create MySQL Database
-
-```bash
-sudo mysql -u root -p
-```
-
-```sql
-CREATE DATABASE feastfrenzy_prod CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'feastfrenzy'@'localhost' IDENTIFIED BY 'YOUR_SECURE_PASSWORD';
-GRANT ALL PRIVILEGES ON feastfrenzy_prod.* TO 'feastfrenzy'@'localhost';
-FLUSH PRIVILEGES;
-EXIT;
-```
-
-### 4. Configure Backend
-
-```bash
-cd /var/www/feastfrenzy/backend
+git clone https://github.com/aporkolab/FeastFrenzy.git
+cd FeastFrenzy
 cp .env.example .env
-nano .env
 ```
 
-Set these values:
+Edit `.env` for this installation. The relevant server Compose values include:
 
-```env
-NODE_ENV=production
-PORT=3000
-
-DB_HOST=localhost
-DB_PORT=3306
+```dotenv
 DB_NAME=feastfrenzy_prod
 DB_USER=feastfrenzy
-DB_PASSWORD=YOUR_SECURE_PASSWORD
-
-REDIS_HOST=localhost
-REDIS_PORT=6379
-CACHE_ENABLED=true
-
-JWT_SECRET=GENERATE_64_CHAR_RANDOM_STRING
-JWT_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
-
-FRONTEND_URL=https://feastfrenzy.dev
+DB_PASSWORD=REPLACE_WITH_A_DATABASE_PASSWORD
+JWT_SECRET=REPLACE_WITH_A_LONG_RANDOM_SECRET
+FRONTEND_URL=https://feastfrenzy.example.com
 ```
 
-Generate JWT secret:
-```bash
-openssl rand -base64 48 | tr -dc 'a-zA-Z0-9' | head -c 64
-```
+`FRONTEND_URL` is required. Set it to the real HTTPS origin without a trailing path. Production frontend builds default to the same-origin API path, so changing a hostname does not require embedding that hostname in the frontend bundle. If you deliberately host the API on a different origin, set the frontend Docker build argument `API_URL` and configure CORS accordingly.
 
-### 5. Install Dependencies & Build
+Create DNS records for the chosen hostname and obtain its certificate. Copy [the Nginx configuration template](../deploy/nginx-feastfrenzy.conf) into your server's site configuration, replace its example hostname and certificate paths, and verify that the upstream ports match your installation. Validate Nginx configuration before reloading it:
 
 ```bash
-# Backend
-cd /var/www/feastfrenzy/backend
-npm ci --production
-npm run migrate
-npm run seed:prod
-
-# Frontend
-cd /var/www/feastfrenzy/frontend
-# Update API URL first
-sed -i "s|apiUrl:.*|apiUrl: 'https://feastfrenzy.dev/api/v1',|g" src/environments/environment.prod.ts
-npm ci --legacy-peer-deps
-npm run build:prod
-```
-
-### 6. Setup Nginx
-
-```bash
-# Copy config
-sudo cp /var/www/feastfrenzy/deploy/nginx-feastfrenzy.conf /etc/nginx/sites-available/feastfrenzy
-
-# Enable site
-sudo ln -sf /etc/nginx/sites-available/feastfrenzy /etc/nginx/sites-enabled/
-
-# Test config
 sudo nginx -t
-
-# Reload
-sudo systemctl reload nginx
 ```
 
-### 7. Setup SSL (Let's Encrypt)
+The setup scripts require an explicit `DOMAIN`. Read them before running them: they install or configure software on the server. They are not a prerequisite for the manual Compose commands below.
+
+## Build and start
+
+From the repository root on the server:
 
 ```bash
-sudo certbot --nginx -d feastfrenzy.dev -d www.feastfrenzy.dev
+docker compose -f docker-compose.server.yml config --quiet
+docker compose -f docker-compose.server.yml build
+docker compose -f docker-compose.server.yml up -d
+docker compose -f docker-compose.server.yml ps
 ```
 
-### 8. Start Application with PM2
+Apply schema migrations for a new installation or a reviewed upgrade:
 
 ```bash
-cd /var/www/feastfrenzy/backend
-
-# Start with ecosystem file
-pm2 start /var/www/feastfrenzy/deploy/ecosystem.config.js --env production
-
-# OR simple start
-pm2 start server.prod.js --name feastfrenzy --env production
-
-# Save PM2 config (auto-start on reboot)
-pm2 save
-pm2 startup
+docker compose -f docker-compose.server.yml exec backend npm run migrate
 ```
 
----
+The demo seeder creates documented test accounts. Run it only for a private demonstration database; do not expose those default credentials on a public installation.
 
-## Ongoing Deployments
+## Verify the installation
 
-After pushing changes to GitHub:
+Check the backend directly, then the HTTPS route:
 
 ```bash
-ssh user@your-server
-cd /var/www/feastfrenzy
-./deploy/deploy.sh
+curl --fail http://127.0.0.1:3001/health
+curl --fail https://feastfrenzy.example.com/health
 ```
 
-Or manually:
+Open the frontend and verify that login and product requests use your own host's `/api/v1` path. A passing container health check alone does not establish that DNS, TLS and external routing work.
+
+## Updates and troubleshooting
+
+For an update, back up the application database, pull the intended revision, rebuild the images, apply any required migrations and repeat the health checks. Deployment scripts under `deploy/` are manual alternatives; configure their destination and application directory before use.
 
 ```bash
-cd /var/www/feastfrenzy
-git pull origin main
-
-cd backend
-npm ci --production
-npm run migrate
-
-cd ../frontend
-npm ci --legacy-peer-deps
-npm run build:prod
-
-pm2 reload feastfrenzy
+docker compose -f docker-compose.server.yml logs --tail=100 backend frontend
+docker compose -f docker-compose.server.yml ps
 ```
 
----
+- A public 404 with a healthy local backend calls for checking hostname/proxy routing.
+- A 502 calls for checking the upstream containers and port mapping.
+- Failed API requests after a hostname change call for checking `FRONTEND_URL`, CORS and any previously built frontend's `API_URL`.
+- For a TLS failure, inspect the certificate hostname and expiry and the Nginx certificate paths.
 
-## Useful Commands
-
-### PM2
-
-```bash
-pm2 status                    # Show all processes
-pm2 logs feastfrenzy          # View logs
-pm2 logs feastfrenzy --lines 100  # Last 100 lines
-pm2 reload feastfrenzy        # Zero-downtime restart
-pm2 restart feastfrenzy       # Hard restart
-pm2 stop feastfrenzy          # Stop
-pm2 delete feastfrenzy        # Remove from PM2
-pm2 monit                     # Real-time monitoring
-```
-
-### Nginx
-
-```bash
-sudo nginx -t                 # Test config
-sudo systemctl reload nginx   # Reload config
-sudo systemctl restart nginx  # Full restart
-sudo tail -f /var/log/nginx/feastfrenzy.error.log  # Error logs
-```
-
-### MySQL
-
-```bash
-mysql -u feastfrenzy -p feastfrenzy_prod  # Connect to DB
-```
-
-### SSL Certificate Renewal
-
-```bash
-sudo certbot renew --dry-run  # Test renewal
-sudo certbot renew            # Renew certificates
-```
-
----
-
-## Troubleshooting
-
-### App not starting?
-
-```bash
-# Check PM2 logs
-pm2 logs feastfrenzy --lines 50
-
-# Check if port is in use
-sudo lsof -i :3000
-
-# Test backend directly
-cd /var/www/feastfrenzy/backend
-node server.prod.js
-```
-
-### 502 Bad Gateway?
-
-```bash
-# Check if Node is running
-pm2 status
-
-# Check Nginx error log
-sudo tail -f /var/log/nginx/feastfrenzy.error.log
-
-# Restart everything
-pm2 restart feastfrenzy
-sudo systemctl reload nginx
-```
-
-### Database connection errors?
-
-```bash
-# Test MySQL connection
-mysql -u feastfrenzy -p feastfrenzy_prod -e "SELECT 1"
-
-# Check .env file
-cat /var/www/feastfrenzy/backend/.env | grep DB_
-```
-
-### SSL issues?
-
-```bash
-# Check certificate status
-sudo certbot certificates
-
-# Force renewal
-sudo certbot renew --force-renewal
-```
-
----
-
-## Architecture
-
-```
-                    Internet
-                        │
-                        ▼
-              ┌─────────────────┐
-              │  feastfrenzy.dev │
-              │   (DNS → Server) │
-              └────────┬────────┘
-                       │
-                       ▼
-              ┌─────────────────┐
-              │     NGINX       │
-              │   :80 / :443    │
-              │  (SSL termination)│
-              └────────┬────────┘
-                       │
-         ┌─────────────┼─────────────┐
-         │             │             │
-         ▼             ▼             ▼
-    /api/*        /api-docs      /* (other)
-         │             │             │
-         ▼             ▼             ▼
-    ┌─────────┐   ┌─────────┐   ┌─────────┐
-    │ Node.js │   │ Node.js │   │ Angular │
-    │  :3000  │   │  :3000  │   │ Static  │
-    │  (PM2)  │   │  (PM2)  │   │  Files  │
-    └────┬────┘   └─────────┘   └─────────┘
-         │
-    ┌────┴────┐
-    │         │
-    ▼         ▼
-┌───────┐ ┌───────┐
-│ MySQL │ │ Redis │
-│ :3306 │ │ :6379 │
-└───────┘ └───────┘
-```
-
----
-
-## Security Checklist
-
-- [ ] MySQL root password is strong
-- [ ] MySQL app user has minimal privileges
-- [ ] JWT_SECRET is 64+ random characters
-- [ ] .env file is not committed to git
-- [ ] SSL is enabled and auto-renews
-- [ ] Firewall allows only 80, 443, 22
-- [ ] PM2 runs as non-root user
+Keep database backups, TLS renewal and monitoring configured on your own infrastructure. For retirement, follow [DOMAIN_RETIREMENT.md](DOMAIN_RETIREMENT.md); do not remove shared MySQL/Redis services or their data just because this application is being stopped.

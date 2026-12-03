@@ -2,7 +2,7 @@
 FROM node:20-alpine AS builder
 
 # Build argument for API URL (Railway can override this)
-ARG API_URL=https://feastfrenzy.dev/api/v1
+ARG API_URL=/api/v1
 ENV API_URL=${API_URL}
 
 # Set working directory

@@ -71,7 +71,7 @@ OPTIONS:
 
 EXAMPLES:
     $0 smoke                                    # Run smoke test
-    $0 load -u https://api.feastfrenzy.com    # Load test against production
+    $0 load -u https://feastfrenzy.example.com    # Load test against production
     $0 stress --duration 10m --vus 50         # Custom stress test
     $0 all --output ./my-results               # Run all tests, custom output
     $0 soak --verbose                          # Verbose soak test
@@ -311,7 +311,7 @@ run_all_tests() {
     
     log_info "All tests completed!"
     
-    if [[ ${
+    if [[ ${#failed_tests[@]} -eq 0 ]]; then
         log_success "All tests passed!"
         return 0
     else
