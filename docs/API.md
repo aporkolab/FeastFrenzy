@@ -2,11 +2,13 @@
 
 This document provides comprehensive API documentation for the FeastFrenzy backend service.
 
+All staging/production addresses below are examples under reserved `example.com`; this repository has no public hosted API. Use your own deployment address.
+
 ## Base URL
 
 - **Development**: `http://localhost:3000`
-- **Staging**: `https://staging-api.feastfrenzy.com`
-- **Production**: `https://api.feastfrenzy.com`
+- **Staging example**: `https://staging-api.feastfrenzy.example.com`
+- **Production example**: `https://api.feastfrenzy.example.com`
 
 ## Authentication
 
@@ -890,8 +892,8 @@ FeastFrenzy supports webhooks for real-time notifications:
 
 The complete OpenAPI 3.0 specification is available at:
 - **Development**: `http://localhost:3000/api-docs`
-- **Staging**: `https://staging-api.feastfrenzy.com/api-docs`
-- **Production**: `https://api.feastfrenzy.com/api-docs`
+- **Staging example**: `https://staging-api.feastfrenzy.example.com/api-docs`
+- **Production example**: `https://api.feastfrenzy.example.com/api-docs`
 
 ## SDKs and Libraries
 

@@ -35,6 +35,4 @@ pm2 reload $APP_NAME --update-env
 
 echo ""
 echo "✅ Deploy complete!"
-echo "🌐 Site: https://feastfrenzy.dev"
-echo "📊 Health: https://feastfrenzy.dev/health"
-echo "📚 Swagger: https://feastfrenzy.dev/api-docs"
+echo "Use your configured HTTPS origin for /health and /api-docs."

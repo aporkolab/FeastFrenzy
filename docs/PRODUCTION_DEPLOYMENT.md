@@ -1,6 +1,6 @@
 # Production Deployment Guide
 
-This document provides comprehensive instructions for deploying FeastFrenzy to production environments with enterprise-grade practices.
+These are self-hosting configuration examples, not a description of an operating public service. Replace every `example.com` hostname with a hostname you control. For the single-server Docker setup and the current same-origin API default, start with [DEPLOY_SERVER.md](DEPLOY_SERVER.md). GitHub Actions does not automatically deploy a public instance.
 
 ## Table of Contents
 
@@ -84,7 +84,7 @@ JWT_EXPIRES_IN=1h
 API_KEY=<secure-api-key>
 
 # External Services
-FRONTEND_URL=https://feastfrenzy.com
+FRONTEND_URL=https://feastfrenzy.example.com
 REDIS_URL=redis://redis.internal:6379
 
 # Monitoring (Optional)
@@ -193,7 +193,7 @@ kubectl label namespace feastfrenzy name=feastfrenzy
 # Create ConfigMap
 kubectl create configmap feastfrenzy-config \
   --from-literal=NODE_ENV=production \
-  --from-literal=FRONTEND_URL=https://feastfrenzy.com \
+  --from-literal=FRONTEND_URL=https://feastfrenzy.example.com \
   --namespace=feastfrenzy
 ```
 
@@ -238,10 +238,10 @@ metadata:
 spec:
   tls:
   - hosts:
-    - api.feastfrenzy.com
+    - api.feastfrenzy.example.com
     secretName: feastfrenzy-tls
   rules:
-  - host: api.feastfrenzy.com
+  - host: api.feastfrenzy.example.com
     http:
       paths:
       - path: /

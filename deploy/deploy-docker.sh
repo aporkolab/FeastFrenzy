@@ -36,9 +36,7 @@ curl -s http://127.0.0.1:3001/health | jq . || echo "Health check response recei
 
 echo ""
 echo "✅ Deploy complete!"
-echo "🌐 Site: https://feastfrenzy.dev"
-echo "📊 Health: https://feastfrenzy.dev/health"
-echo "📚 Swagger: https://feastfrenzy.dev/api-docs"
+echo "Use your configured HTTPS origin for /health and /api-docs."
 echo ""
 echo "📋 Docker status:"
 docker compose -f $COMPOSE_FILE ps

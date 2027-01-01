@@ -66,18 +66,18 @@ const corsConfig = {
     if (!origin) {return callback(null, true);}
 
     const allowedOrigins = [
-      'http://localhost:4200',
-      'http://localhost:3000',
-      'https://feastfrenzy.com',
-      'https://staging.feastfrenzy.com',
-      ...(process.env.ALLOWED_ORIGINS?.split(',') || []),
-    ];
+      process.env.CORS_ORIGINS,
+      process.env.CORS_ORIGIN,
+      process.env.ALLOWED_ORIGINS,
+      process.env.FRONTEND_URL,
+    ].filter(Boolean).flatMap(value => value.split(',')).map(value => value.trim()).filter(Boolean);
 
-    if (allowedOrigins.includes(origin) || process.env.NODE_ENV === 'development') {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
+    if (process.env.NODE_ENV !== 'production') {
+      allowedOrigins.push('http://localhost:4200', 'http://127.0.0.1:4200', 'http://localhost:3000');
     }
+
+    // No CORS grant for other origins; same-origin requests still proceed.
+    callback(null, allowedOrigins.includes(origin));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

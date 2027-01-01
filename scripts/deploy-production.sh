@@ -307,6 +307,7 @@ EOF
 
 # Deploy to Kubernetes
 deploy_kubernetes() {
+    : "${FRONTEND_URL:?Set FRONTEND_URL to the HTTPS origin you control}"
     log_info "Deploying to Kubernetes..."
     
     # Create namespace if it doesn't exist
@@ -326,7 +327,7 @@ deploy_kubernetes() {
     log_info "Creating ConfigMap..."
     kubectl create configmap feastfrenzy-config \
         --from-literal=NODE_ENV="$ENVIRONMENT" \
-        --from-literal=FRONTEND_URL="https://feastfrenzy.com" \
+        --from-literal=FRONTEND_URL="${FRONTEND_URL:?Set FRONTEND_URL to the HTTPS origin you control}" \
         --namespace="$NAMESPACE" \
         --dry-run=client -o yaml | kubectl apply -f -
 

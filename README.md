@@ -2,7 +2,7 @@
   <h1>🍔 FeastFrenzy v1.2</h1>
   <p><strong>Modern Full-Stack Enterprise Application (Node.js + Angular)</strong></p>
 
-  <h3>🌐 <a href="https://feastfrenzy.dev">Live Demo: feastfrenzy.dev</a></h3>
+  <p><strong>Self-hostable portfolio project</strong> · <a href="#-getting-started">Run locally</a></p>
 
   <p>
     <a href="#-features">Features</a> •
@@ -31,6 +31,8 @@
 ---
 
 A **polyglot full-stack** enterprise application showcasing versatility across different technology stacks. This project demonstrates **senior-level software engineering practices** including JWT authentication with RBAC, API versioning, Redis caching, audit logging, and **1,388 automated tests** across unit, integration, and E2E test suites.
+
+The public demo has been retired. The source code and local setup remain available; there is no replacement hosted demo. See [deployment options](docs/DEPLOYMENT.md) and the [domain retirement record](docs/DOMAIN_RETIREMENT.md).
 
 ## 🎯 Portfolio Context
 
@@ -139,20 +141,23 @@ This project deliberately uses **Node.js** alongside my primary Java/Spring expe
 
 ```bash
 # Clone repository
-git clone https://github.com/AProkolab/feastfrenzy.git
-cd feastfrenzy
+git clone https://github.com/aporkolab/FeastFrenzy.git
+cd FeastFrenzy
 
 # Copy environment file
 cp .env.example .env
 
-# Start all services
-docker-compose up --build
+# Start the local development services
+docker compose up --build -d
+
+# Initialize a fresh local database (seed once)
+docker compose exec backend npm run migrate
+docker compose exec backend npm run seed
 
 # Access application
 # Frontend: http://localhost:4200
-# Backend:  http://localhost:3000
-# Swagger:  http://localhost:3000/api-docs
-# Grafana:  http://localhost:3001 (admin/admin)
+# Backend:  http://localhost:4000
+# Swagger:  http://localhost:4000/api-docs
 ```
 
 ### Manual Setup
@@ -165,15 +170,17 @@ cp .env.example .env
 # Edit .env with your database credentials
 npm run migrate
 npm run seed
-npm run dev
+PORT=4000 npm run dev
 
 # Frontend setup (new terminal)
 cd frontend
-npm install
+npm install --legacy-peer-deps
 npm start
 ```
 
-### Demo Credentials (for https://feastfrenzy.dev)
+### Local Demo Credentials
+
+These accounts are created by the seed data in your own local database. The email-shaped identifiers below are login names, not hosted mailboxes. Use them only for a private demo; replace or remove them before exposing an installation to the internet.
 
 | Role | Email | Password |
 |------|-------|----------|
