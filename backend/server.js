@@ -8,20 +8,18 @@ require('dotenv').config();
 
 const app = express();
 
-// CORS Configuration - handles Railway's separate frontend/backend domains
-const getDevOrigins = () => {
-  const origins = process.env.CORS_ORIGINS || 'http://localhost:4200,http://127.0.0.1:4200';
-  return origins.split(',').map(o => o.trim()).filter(Boolean);
-};
+// Grant cross-origin access only to explicitly configured frontend origins.
+const configuredOrigins = [
+  process.env.CORS_ORIGINS,
+  process.env.CORS_ORIGIN,
+  process.env.ALLOWED_ORIGINS,
+  process.env.FRONTEND_URL,
+].filter(Boolean).flatMap(value => value.split(',')).map(value => value.trim()).filter(Boolean);
 
 const corsOptions = {
   origin: process.env.NODE_ENV === 'production'
-    ? [
-      process.env.FRONTEND_URL,
-      /\.railway\.app$/, // Allow all Railway subdomains
-      /\.up\.railway\.app$/,
-    ].filter(Boolean) // Remove undefined/null values
-    : getDevOrigins(),
+    ? configuredOrigins
+    : [...configuredOrigins, 'http://localhost:4200', 'http://127.0.0.1:4200'],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],

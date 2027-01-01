@@ -1,4 +1,4 @@
-name: CI/CD Pipeline
+name: CI Pipeline
 
 on:
   push:
@@ -12,6 +12,16 @@ env:
   FRONTEND_DIR: './frontend'
 
 jobs:
+  domain-config:
+    name: Domain configuration checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: node --test backend/test/domain-origins.check.cjs
+
   # Code Quality & Security Checks
   code-quality:
     runs-on: ubuntu-latest
@@ -327,62 +337,3 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
         continue-on-error: true
-
-  # Deploy to Staging
-  deploy-staging:
-    runs-on: ubuntu-latest
-    name: Deploy to Staging
-    needs: [docker-build]
-    if: ${{ github.ref == 'refs/heads/develop' }}
-    environment: 
-      name: staging
-      url: https://staging.feastfrenzy.com
-    steps:
-      - name: Deploy to staging
-        run: |
-          echo "Deploying to staging environment..."
-          # Add your staging deployment commands here
-
-  # Deploy to Production
-  deploy-production:
-    runs-on: ubuntu-latest
-    name: Deploy to Production
-    needs: [docker-build]
-    if: ${{ github.ref == 'refs/heads/main' }}
-    environment: 
-      name: production
-      url: https://feastfrenzy.com
-    steps:
-      - name: Deploy to production
-        run: |
-          echo "Deploying to production environment..."
-          # Add your production deployment commands here
-
-  # Post-deployment Testing
-  smoke-tests:
-    runs-on: ubuntu-latest
-    name: Smoke Tests
-    needs: [deploy-staging]
-    if: ${{ github.ref == 'refs/heads/develop' }}
-    steps:
-      - name: Run smoke tests
-        run: |
-          echo "Running smoke tests against staging..."
-          # Add smoke test commands here
-
-  # Notification
-  notify:
-    runs-on: ubuntu-latest
-    name: Notify Teams
-    needs: [deploy-production, deploy-staging]
-    if: always()
-    steps:
-      - name: Notify on success
-        if: ${{ needs.deploy-production.result == 'success' || needs.deploy-staging.result == 'success' }}
-        run: |
-          echo "Deployment successful! 🎉"
-
-      - name: Notify on failure
-        if: ${{ needs.deploy-production.result == 'failure' || needs.deploy-staging.result == 'failure' }}
-        run: |
-          echo "Deployment failed! ❌"

@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # FeastFrenzy Docker Server Setup Script
-# Target: feastfrenzy.dev
+# Target: explicit DOMAIN supplied by the operator
 # Server: Ubuntu 24.04 + Nginx + MySQL + Redis + Docker
 #
 # Prerequisites:
@@ -13,9 +13,15 @@
 
 set -e
 
+: "${DOMAIN:?Set DOMAIN to a hostname you control before running setup}"
+if [[ ! "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
+    echo "DOMAIN must be a hostname without a scheme, port or path" >&2
+    exit 1
+fi
+
 echo "=========================================="
 echo "  FeastFrenzy Production Setup (Docker)"
-echo "  Domain: feastfrenzy.dev"
+echo "  Domain: $DOMAIN"
 echo "=========================================="
 
 # Colors
@@ -26,7 +32,6 @@ NC='\033[0m'
 
 # Config
 APP_DIR="/var/www/feastfrenzy"
-DOMAIN="feastfrenzy.dev"
 DB_NAME="feastfrenzy_prod"
 DB_USER="feastfrenzy"
 
@@ -72,6 +77,8 @@ cat > $APP_DIR/.env <<EOF
 # FeastFrenzy Production Environment
 # Used by docker-compose.server.yml
 
+FRONTEND_URL=https://$DOMAIN
+
 # Database (host MySQL)
 DB_NAME=$DB_NAME
 DB_USER=$DB_USER
@@ -95,7 +102,7 @@ echo ""
 
 echo -e "${YELLOW}[5/7] Building frontend...${NC}"
 cd $APP_DIR/frontend
-sed -i "s|apiUrl:.*|apiUrl: 'https://$DOMAIN/api/v1',|g" src/environments/environment.prod.ts
+# The production frontend uses the same-origin /api/v1 endpoint.
 npm ci --legacy-peer-deps
 npm run build:prod
 
@@ -114,6 +121,7 @@ echo "  Setup Complete!"
 echo "==========================================${NC}"
 echo ""
 echo "Next steps:"
+echo "First replace feastfrenzy.example.com in the nginx template with $DOMAIN and review its upstream ports."
 echo ""
 echo "1. Copy nginx config:"
 echo "   sudo cp $APP_DIR/deploy/nginx-feastfrenzy.conf /etc/nginx/sites-available/feastfrenzy"
